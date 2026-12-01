@@ -30,24 +30,19 @@ for i in range(5):
  for q in range(32):
   s=(s*6364136223846793005+1442695040888963407)&((1<<64)-1);Z[i][q]=s
 ZS=Z[4][0]
-MATE=100000;BUDGET=16000
-B=[0]*32;Q=0;H=0;N=[0];LIM=[0];AB=[0];PLY0=[0]
+MATE=100000;BUDGET=20000
+B=[0]*32;Q=0;H=0;N=[0];LIM=[0];AB=[0];PLY0=[0];EV=[0];MT=[0];NP=[0]
 TT={};KIL=[[None,None] for _ in range(128)];HIS=[0]*2048;ST=[];DEP=[0]
+def vv(pc,q):
+ return (100+PM[q]) if pc==1 else(130+PK[q]) if pc==2 else(-100-PM[31-q]) if pc==-1 else(-130-PK[31-q])
+def ev(sd):
+ return (EV[0]+MT[0]*(24-NP[0])//96)*(1 if sd>0 else -1)
 def sq(n):return (ord(n[0])-97>>1)+(int(n[1])-1)*4
 def parse_pos(t):
  p=t.split();b=[0]*32
  for q,c in enumerate(p[0]):
   b[q]={"b":1,"B":2,"w":-1,"W":-2}.get(c,0)
  return b,1 if p[1]=="b" else -1,int(p[2])
-def ev(sd):
- s=0;n=0;m=0
- for q in range(32):
-  pc=B[q]
-  if pc==1:s+=100+PM[q];m+=100;n+=1
-  elif pc==2:s+=130+PK[q];m+=130;n+=1
-  elif pc==-1:s-=100+PM[31-q];m-=100;n+=1
-  elif pc==-2:s-=130+PK[31-q];m-=130;n+=1
- return (s+m*(24-n)//96)*(1 if sd>0 else -1)
 def jmp(q,pc,sd,pa,ca,out):
  k=abs(pc)==2;ds=range(4) if k else(range(2) if sd>0 else range(2,4));any=0
  for d in ds:
@@ -61,11 +56,16 @@ def jmp(q,pc,sd,pa,ca,out):
   pa.pop();ca.pop();B[m]=mc
  if not any and ca:out.append((tuple(pa),tuple(ca),0))
 def gen(sd):
- out=[]
+ out=[];cp=[]
  for q in range(32):
   pc=B[q]
   if pc*sd<=0:continue
-  B[q]=0;jmp(q,pc,sd,[q],[],out);B[q]=pc
+  k=abs(pc)==2;ds=range(4) if k else(range(2) if sd>0 else range(2,4))
+  for d in ds:
+   l=J[q][d]
+   if l>=0 and not B[l] and B[S[q][d]]*sd<0:cp.append(q);break
+ for q in cp:
+  pc=B[q];B[q]=0;jmp(q,pc,sd,[q],[],out);B[q]=pc
  if out:return out
  for q in range(32):
   pc=B[q]
@@ -79,18 +79,18 @@ def make(m):
  global Q,H
  pa,ca,cr=m;f=pa[0];t=pa[-1];pc=B[f]
  tk=tuple((c,B[c]) for c in ca)
- ST.append((pc,tk,cr,Q,H))
- H^=Z[pc+2][f];B[f]=0
- for c,pv in tk:H^=Z[pv+2][c];B[c]=0
+ ST.append((pc,tk,cr,Q,H,EV[0],MT[0],NP[0]))
+ H^=Z[pc+2][f];B[f]=0;EV[0]-=vv(pc,f);MT[0]-=(100 if abs(pc)==1 else 130)*(1 if pc>0 else -1)
+ for c,pv in tk:H^=Z[pv+2][c];B[c]=0;EV[0]-=vv(pv,c);MT[0]-=(100 if abs(pv)==1 else 130)*(1 if pv>0 else -1);NP[0]-=1
  np=pc if abs(pc)==2 else(2 if pc>0 else-2) if cr else pc
- B[t]=np;H^=Z[np+2][t];H^=ZS
+ B[t]=np;H^=Z[np+2][t];H^=ZS;EV[0]+=vv(np,t);MT[0]+=(100 if abs(np)==1 else 130)*(1 if np>0 else -1)
  Q=0 if ca else Q+1
 def unmake(m):
  global Q,H
- pa,ca,cr=m;pc,tk,cr2,Q0,H0=ST.pop();f=pa[0];t=pa[-1]
+ pa,ca,cr=m;pc,tk,cr2,Q0,H0,S0,M0,N0=ST.pop();f=pa[0];t=pa[-1]
  B[t]=0;B[f]=pc
  for c,pv in tk:B[c]=pv
- Q=Q0;H=H0
+ Q=Q0;H=H0;EV[0]=S0;MT[0]=M0;NP[0]=N0
 def srch(sd,dep,al,be,ply):
  global H
  N[0]+=1
@@ -142,9 +142,9 @@ def parse_move(mv):
  return (tuple(pa),tuple(ca),1 if abs(pc)==1 and(pa[-1]>=28 if pc>0 else pa[-1]<4) else 0)
 def choose(pos,legal,plies):
  global B,Q,H
- B,sd,Q=parse_pos(pos);H=0;PLY0[0]=plies
+ B,sd,Q=parse_pos(pos);H=0;PLY0[0]=plies;EV[0]=0;MT[0]=0;NP[0]=0
  for q,pc in enumerate(B):
-  if pc:H^=Z[pc+2][q]
+  if pc:H^=Z[pc+2][q];EV[0]+=vv(pc,q);MT[0]+=(100 if abs(pc)==1 else 130)*(1 if pc>0 else -1);NP[0]+=1
  if sd<0:H^=ZS
  if len(legal)==1:return legal[0]
  if len(TT)>400000:TT.clear()
