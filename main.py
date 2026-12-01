@@ -91,16 +91,34 @@ def unmake(m):
  B[t]=0;B[f]=pc
  for c,pv in tk:B[c]=pv
  Q=Q0;H=H0;EV[0]=S0;MT[0]=M0;NP[0]=N0
+def lk(sd):
+ s=0
+ for q in range(32):
+  pc=B[q]
+  if pc*sd<=0:continue
+  k=abs(pc)==2;ds=range(4) if k else(range(2) if sd>0 else range(2,4))
+  for d in ds:
+   t=S[q][d]
+   if t<0:continue
+   if B[t]:
+    if B[t]*sd<0:
+     l=J[q][d]
+     if l>=0 and not B[l]:return 2
+   else:s=1
+ return s
 def srch(sd,dep,al,be,ply):
  global H
  N[0]+=1
  if N[0]>=LIM[0]:AB[0]=1;return 0
  if Q>=40 or PLY0[0]+ply>=400:return 0
  if ply>100:return ev(sd)
+ if dep<=0:
+  r=lk(sd)
+  if r==1:return ev(sd)
+  if r==0:return -MATE+ply
  ms=gen(sd)
  if not ms:return -MATE+ply
  cap=len(ms[0][1])>0
- if dep<=0 and not cap:return ev(sd)
  if dep<0:dep=0
  key=(H,Q);e=TT.get(key)
  if e and e[0]>=dep:
